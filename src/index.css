@@ -1,0 +1,49 @@
+@import url('https://fonts.googleapis.com/css2?family=Barriecito&family=Poiret+One&family=Inter:wght@300;400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-heading: "Barriecito", system-ui, sans-serif;
+  --font-body: "Inter", "Poiret One", system-ui, sans-serif;
+
+  --color-bg-primary: #F3EEF2;
+  --color-text-primary: #111111;
+  --color-text-secondary: #8a7b96; /* Darkened from #cbc0d3 for better contrast */
+  --color-text-muted: #cbc0d3;
+  --color-accent-soft: #F8E3E6;
+  --color-accent-hover: #e8d3d6;
+
+  --color-bg-dark: #121212;
+  --color-text-dark: #EAEAEA;
+  --color-text-dark-secondary: #888888;
+  --color-accent-dark: #2A2A2A;
+  --color-accent-dark-hover: #3a3a3a;
+}
+
+@layer base {
+  body {
+    @apply font-body bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] antialiased transition-colors duration-200;
+  }
+
+  .dark body {
+    @apply bg-[var(--color-bg-dark)] text-[var(--color-text-dark)];
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading tracking-wide;
+  }
+}
+
+/* Custom Scrollbar for minimal look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-black/10 dark:bg-white/10 rounded-full;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-black/20 dark:bg-white/20;
+}
