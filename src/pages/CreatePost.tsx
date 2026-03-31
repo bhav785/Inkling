@@ -1,24 +1,26 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { Loader } from '../components/ui/Loader';
-import { Eye, EyeOff } from 'lucide-react';
-
+import { useState, useEffect } from "react";
+import { useAuth } from "../context/AuthContext";
+import { Loader } from "../components/ui/Loader";
+import { Eye, EyeOff } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 export function CreatePost() {
   const { user, isLoading } = useAuth();
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [tags, setTags] = useState('');
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [tags, setTags] = useState("");
   const [isPreview, setIsPreview] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
-
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
+  const navigate = useNavigate();
   // Auto-save simulation
   useEffect(() => {
     if (!title && !content) return;
-    
-    setSaveStatus('saving');
+
+    setSaveStatus("saving");
     const timer = setTimeout(() => {
-      setSaveStatus('saved');
-      setTimeout(() => setSaveStatus('idle'), 2000);
+      setSaveStatus("saved");
+      setTimeout(() => setSaveStatus("idle"), 2000);
     }, 1000);
 
     return () => clearTimeout(timer);
@@ -30,27 +32,66 @@ export function CreatePost() {
     return (
       <div className="max-w-[680px] mx-auto text-center py-20">
         <h1 className="text-3xl font-heading mb-4">Sign in required</h1>
-        <p className="text-[var(--color-text-secondary)]">Please sign in to create a post.</p>
+        <p className="text-[var(--color-text-secondary)]">
+          Please sign in to create a post.
+        </p>
       </div>
     );
   }
+  const handlePublish = async () => {
+    try {
+      const res = await fetch("http://localhost:5000/api/posts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title,
+          content,
+          author: user?.username || "anonymous",
+          tags: tags.split(",").map((t) => t.trim()),
+        }),
+      });
 
+      const data = await res.json();
+      console.log("Post created:", data);
+
+      // clear form
+      setTitle("");
+      setContent("");
+      setTags("");
+
+      // 🚀 redirect to home
+      navigate("/");
+    } catch (err) {
+      console.error(err);
+    }
+  };
   return (
     <div className="max-w-[680px] mx-auto flex flex-col gap-8">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-heading">Write</h1>
         <div className="flex items-center gap-4">
           <span className="text-xs text-[var(--color-text-muted)] transition-opacity duration-300">
-            {saveStatus === 'saving' ? 'Saving draft...' : saveStatus === 'saved' ? 'Draft saved' : ''}
+            {saveStatus === "saving"
+              ? "Saving draft..."
+              : saveStatus === "saved"
+                ? "Draft saved"
+                : ""}
           </span>
           <button
             onClick={() => setIsPreview(!isPreview)}
             className="flex items-center gap-2 text-sm font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)] transition-colors"
           >
-            {isPreview ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            {isPreview ? 'Edit' : 'Preview'}
+            {isPreview ? (
+              <EyeOff className="w-4 h-4" />
+            ) : (
+              <Eye className="w-4 h-4" />
+            )}
+            {isPreview ? "Edit" : "Preview"}
           </button>
-          <button 
+          <button
+            onClick={handlePublish}
             disabled={!title.trim() || !content.trim()}
             className="px-6 py-2 bg-[var(--color-text-primary)] dark:bg-[var(--color-text-dark)] text-[var(--color-bg-primary)] dark:text-[var(--color-bg-dark)] rounded-full text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -61,17 +102,24 @@ export function CreatePost() {
 
       {isPreview ? (
         <div className="prose dark:prose-invert max-w-none">
-          <h1 className="text-4xl font-heading mb-6">{title || 'Untitled'}</h1>
+          <h1 className="text-4xl font-heading mb-6">{title || "Untitled"}</h1>
           <div className="whitespace-pre-wrap text-lg leading-relaxed text-[var(--color-text-secondary)]">
-            {content || 'No content yet...'}
+            {content || "No content yet..."}
           </div>
           {tags && (
             <div className="flex gap-2 mt-8">
-              {tags.split(',').map(t => t.trim()).filter(Boolean).map(tag => (
-                <span key={tag} className="px-3 py-1 bg-black/5 dark:bg-white/5 rounded-full text-xs uppercase tracking-wider text-[var(--color-text-muted)]">
-                  {tag}
-                </span>
-              ))}
+              {tags
+                .split(",")
+                .map((t) => t.trim())
+                .filter(Boolean)
+                .map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-3 py-1 bg-black/5 dark:bg-white/5 rounded-full text-xs uppercase tracking-wider text-[var(--color-text-muted)]"
+                  >
+                    {tag}
+                  </span>
+                ))}
             </div>
           )}
         </div>
@@ -84,7 +132,7 @@ export function CreatePost() {
             onChange={(e) => setTitle(e.target.value)}
             className="w-full bg-transparent text-4xl font-heading focus:outline-none placeholder:text-black/20 dark:placeholder:text-white/20"
           />
-          
+
           <textarea
             placeholder="Write your thoughts..."
             value={content}

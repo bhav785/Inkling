@@ -6,6 +6,7 @@ import { Home } from './pages/Home';
 import { Explore } from './pages/Explore';
 import { Profile } from './pages/Profile';
 import { CreatePost } from './pages/CreatePost';
+import { PostPage } from "./pages/PostPage";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
               <Route path="explore" element={<Explore />} />
               <Route path="profile" element={<Profile />} />
               <Route path="create" element={<CreatePost />} />
+              <Route path="/post/:id" element={<PostPage />} />
             </Route>
           </Routes>
         </BrowserRouter>

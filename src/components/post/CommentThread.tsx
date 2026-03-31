@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState ,useEffect} from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { ArrowUp, MessageSquare } from 'lucide-react';
 import { cn } from '../../lib/utils';
@@ -103,7 +103,16 @@ function CommentNode({ comment, depth = 0 }: { comment: Comment; depth?: number 
 
 export function CommentThread({ postId }: { postId: string }) {
   const [newComment, setNewComment] = useState('');
+  const [comments, setComments] = useState<any[]>([]);
+  useEffect(() => {
+  const fetchComments = async () => {
+    const res = await fetch(`http://localhost:5000/api/comments/${postId}`);
+    const data = await res.json();
+    setComments(data);
+  };
 
+  fetchComments();
+}, [postId]);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">

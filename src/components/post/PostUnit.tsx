@@ -4,9 +4,10 @@ import { cn } from '../../lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { TagPill } from '../ui/TagPill';
 import { CommentThread } from './CommentThread';
+import { useNavigate } from "react-router-dom";
 
 export interface Post {
-  id: string;
+  _id: string;
   title: string;
   content: string;
   author: string;
@@ -26,7 +27,7 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
   const [upvoted, setUpvoted] = useState(false);
   const [votes, setVotes] = useState(post.upvotes);
   const [showComments, setShowComments] = useState(false);
-
+  const navigate = useNavigate();
   const handleUpvote = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (upvoted) {
@@ -42,13 +43,13 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
     e.stopPropagation();
     setShowComments(!showComments);
     if (onFocus && !isFocused) {
-      onFocus(post.id);
+      onFocus(post._id);
     }
   };
 
   return (
     <article
-      onClick={() => onFocus?.(post.id)}
+      onClick={() => navigate(`/post/${post._id}`)}
       className={cn(
         "group py-6 border-b border-black/5 dark:border-white/5 transition-all duration-300 cursor-pointer",
         isFocused ? "opacity-100 scale-[1.01]" : "opacity-100 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] px-4 -mx-4 rounded-2xl border-transparent"
@@ -69,7 +70,7 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
           "text-[15px] leading-relaxed text-[var(--color-text-secondary)]",
           !isFocused && "line-clamp-3"
         )}>
-          {post.content}
+          {post.content.split("\n")[0].slice(0, 120)}...
         </p>
 
         <div className="flex flex-wrap gap-2 mt-1">
@@ -102,7 +103,7 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
 
       {isFocused && showComments && (
         <div className="mt-8 pt-6 border-t border-black/5 dark:border-white/5 animate-in fade-in slide-in-from-top-4 duration-300">
-          <CommentThread postId={post.id} />
+          <CommentThread postId={post._id} />
         </div>
       )}
     </article>
