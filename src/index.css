@@ -47,3 +47,26 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-black/20 dark:bg-white/20;
 }
+@layer utilities {
+  .glass {
+    background: rgba(243, 238, 242, 0.7);
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  .glass-dark {
+    background: rgba(18, 18, 18, 0.7);
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .text-glow {
+    text-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  }
+
+  .dark .text-glow {
+    text-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+  }
+}

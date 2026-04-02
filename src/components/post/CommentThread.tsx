@@ -1,51 +1,52 @@
-import React, { useState ,useEffect} from 'react';
+import React, { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
-import { ArrowUp, MessageSquare } from 'lucide-react';
+import { ArrowUp, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { useAuth } from '../../context/AuthContext';
+import { Link } from 'react-router-dom';
 
 interface Comment {
-  id: string;
-  author: string;
+  _id: string;
+  author: any;
   content: string;
   createdAt: string;
-  upvotes: number;
-  replies?: Comment[];
+  upvotes: string[];
 }
 
-const mockComments: Comment[] = [
-  {
-    id: 'c1',
-    author: 'thoughtful_reader',
-    content: 'This is a fascinating perspective. I particularly appreciate how you framed the initial problem without jumping straight to solutions.',
-    createdAt: new Date(Date.now() - 3600000).toISOString(),
-    upvotes: 12,
-    replies: [
-      {
-        id: 'c1-1',
-        author: 'original_poster',
-        content: 'Thank you! Yes, sitting with the problem is often the hardest part.',
-        createdAt: new Date(Date.now() - 1800000).toISOString(),
-        upvotes: 5,
-      }
-    ]
-  },
-  {
-    id: 'c2',
-    author: 'curious_mind',
-    content: 'Could you elaborate more on the second point? It feels like there is a lot to unpack there.',
-    createdAt: new Date(Date.now() - 7200000).toISOString(),
-    upvotes: 8,
-  }
-];
-
 function CommentNode({ comment, depth = 0 }: { comment: Comment; depth?: number }) {
+  const { user } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [upvoted, setUpvoted] = useState(false);
-  const [votes, setVotes] = useState(comment.upvotes);
+  const [upvotes, setUpvotes] = useState<string[]>(comment.upvotes || []);
+
+  const isUpvoted = user ? upvotes.includes(user.id) : false;
+
+  const handleUpvote = async () => {
+    if (!user) {
+      alert('Please sign in to upvote');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('inkling_token');
+      const res = await fetch(`http://localhost:5000/api/comments/${comment._id}/like`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUpvotes(data.upvotes);
+      }
+    } catch (err) {
+      console.error('Failed to upvote comment:', err);
+    }
+  };
+
+  const username = typeof comment.author === 'string' ? comment.author : comment.author?.username || 'anonymous';
 
   return (
     <div className="relative flex flex-col gap-2 group/comment">
-      {/* Vertical guide line for nested comments */}
       {depth > 0 && (
         <div className="absolute -left-4 top-8 bottom-0 w-px bg-black/5 dark:bg-white/5 group-hover/comment:bg-black/10 dark:group-hover/comment:bg-white/10 transition-colors" />
       )}
@@ -57,7 +58,12 @@ function CommentNode({ comment, depth = 0 }: { comment: Comment; depth?: number 
         >
           {isCollapsed ? '[+]' : '[-]'}
         </button>
-        <span className="font-medium text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)]">{comment.author}</span>
+        <Link 
+          to={`/profile/${username}`}
+          className="font-medium text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)] hover:underline"
+        >
+          {username}
+        </Link>
         <span>·</span>
         <span>{formatDistanceToNow(new Date(comment.createdAt))} ago</span>
       </div>
@@ -70,31 +76,16 @@ function CommentNode({ comment, depth = 0 }: { comment: Comment; depth?: number 
 
           <div className="flex items-center gap-4 mt-1 opacity-0 group-hover/comment:opacity-100 transition-opacity">
             <button
-              onClick={() => {
-                setUpvoted(!upvoted);
-                setVotes(v => upvoted ? v - 1 : v + 1);
-              }}
+              onClick={handleUpvote}
               className={cn(
-                "flex items-center gap-1 text-xs font-medium transition-colors hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)]",
-                upvoted ? "text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)]" : "text-[var(--color-text-muted)]"
+                "flex items-center gap-1 text-xs font-medium transition-all hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)]",
+                isUpvoted ? "text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)] scale-110" : "text-[var(--color-text-muted)]"
               )}
             >
-              <ArrowUp className="w-3.5 h-3.5" />
-              <span>{votes}</span>
-            </button>
-            <button className="flex items-center gap-1 text-xs font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)] transition-colors">
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Reply</span>
+              <ArrowUp className={cn("w-3.5 h-3.5 transition-transform", isUpvoted && "-translate-y-0.5")} />
+              <span>{upvotes.length}</span>
             </button>
           </div>
-
-          {comment.replies && comment.replies.length > 0 && (
-            <div className="pl-4 mt-3 flex flex-col gap-4">
-              {comment.replies.map(reply => (
-                <CommentNode key={reply.id} comment={reply} depth={depth + 1} />
-              ))}
-            </div>
-          )}
         </>
       )}
     </div>
@@ -102,40 +93,88 @@ function CommentNode({ comment, depth = 0 }: { comment: Comment; depth?: number 
 }
 
 export function CommentThread({ postId }: { postId: string }) {
+  const { user } = useAuth();
   const [newComment, setNewComment] = useState('');
-  const [comments, setComments] = useState<any[]>([]);
-  useEffect(() => {
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const fetchComments = async () => {
-    const res = await fetch(`http://localhost:5000/api/comments/${postId}`);
-    const data = await res.json();
-    setComments(data);
+    try {
+      const res = await fetch(`http://localhost:5000/api/comments/post/${postId}`);
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        setComments(data);
+      }
+    } catch (err) {
+      console.error('Fetch comments failed:', err);
+    }
   };
 
-  fetchComments();
-}, [postId]);
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <textarea
-          value={newComment}
-          onChange={(e) => setNewComment(e.target.value)}
-          placeholder="Add a thoughtful comment..."
-          className="w-full min-h-[100px] bg-transparent border border-black/10 dark:border-white/10 rounded-xl p-4 text-[15px] focus:outline-none focus:border-black/30 dark:focus:border-white/30 transition-colors resize-y placeholder:text-[var(--color-text-muted)]"
-        />
-        <div className="flex justify-end">
-          <button 
-            disabled={!newComment.trim()}
-            className="px-4 py-2 bg-[var(--color-bg-primary)] dark:bg-[var(--color-bg-dark)] border border-black/10 dark:border-white/10 rounded-lg text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Comment
-          </button>
-        </div>
-      </div>
+  useEffect(() => {
+    fetchComments();
+  }, [postId]);
 
-      <div className="flex flex-col gap-6">
-        {mockComments.map(comment => (
-          <CommentNode key={comment.id} comment={comment} />
-        ))}
+  const handleComment = async () => {
+    if (!user) return;
+    setIsSubmitting(true);
+    try {
+      const token = localStorage.getItem('inkling_token');
+      const response = await fetch('http://localhost:5000/api/comments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ content: newComment, postId })
+      });
+
+      if (!response.ok) throw new Error('Comment failed');
+      
+      setNewComment('');
+      fetchComments(); // Refresh comments list
+    } catch (err) {
+      alert('Error posting comment');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-8 py-4">
+      {user ? (
+        <div className="flex flex-col gap-3">
+          <textarea
+            value={newComment}
+            onChange={(e) => setNewComment(e.target.value)}
+            placeholder="Add a thoughtful comment..."
+            className="w-full min-h-[100px] bg-black/5 dark:bg-white/5 border border-transparent focus:border-black/10 dark:focus:border-white/10 rounded-2xl p-4 text-[15px] focus:outline-none transition-all resize-y placeholder:text-[var(--color-text-muted)]"
+          />
+          <div className="flex justify-end">
+            <button 
+              onClick={handleComment}
+              disabled={!newComment.trim() || isSubmitting}
+              className="px-6 py-2.5 bg-[var(--color-text-primary)] dark:bg-white text-white dark:text-black rounded-xl text-sm font-bold hover:opacity-90 transition-all disabled:opacity-50 flex items-center gap-2"
+            >
+              {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Comment'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="p-6 rounded-2xl bg-black/5 dark:bg-white/5 text-center">
+          <p className="text-sm text-[var(--color-text-secondary)] italic">Please sign in to join the discussion.</p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-8">
+        {comments.length > 0 ? (
+          comments.map(comment => (
+            <CommentNode key={comment._id} comment={comment} />
+          ))
+        ) : (
+          <div className="py-10 text-center opacity-30 italic text-sm">
+            No thoughts yet. Be the first to share.
+          </div>
+        )}
       </div>
     </div>
   );

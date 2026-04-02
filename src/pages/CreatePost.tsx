@@ -3,6 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import { Loader } from "../components/ui/Loader";
 import { Eye, EyeOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { CommunitySelector } from "../components/community/CommunitySelector";
+
 export function CreatePost() {
   const { user, isLoading } = useAuth();
   const [title, setTitle] = useState("");
@@ -13,6 +15,24 @@ export function CreatePost() {
     "idle",
   );
   const navigate = useNavigate();
+
+  const [groups, setGroups] = useState<any[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+
+  useEffect(() => {
+    const fetchGroups = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/groups");
+        const data = await res.json();
+        setGroups(data);
+        if (data.length > 0) setSelectedGroupId(data[0]._id);
+      } catch (err) {
+        console.error("Fetch groups failed:", err);
+      }
+    };
+    fetchGroups();
+  }, []);
+
   // Auto-save simulation
   useEffect(() => {
     if (!title && !content) return;
@@ -38,41 +58,43 @@ export function CreatePost() {
       </div>
     );
   }
+
   const handlePublish = async () => {
     try {
+      const token = localStorage.getItem('inkling_token');
       const res = await fetch("http://localhost:5000/api/posts", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
           title,
           content,
-          author: user?.username || "anonymous",
-          tags: tags.split(",").map((t) => t.trim()),
+          groupId: selectedGroupId,
+          tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         }),
       });
 
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.message || "Failed to publish");
+      }
+
       const data = await res.json();
       console.log("Post created:", data);
-
-      // clear form
-      setTitle("");
-      setContent("");
-      setTags("");
-
-      // 🚀 redirect to home
       navigate("/");
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      alert(err.message);
     }
   };
+
   return (
     <div className="max-w-[680px] mx-auto flex flex-col gap-8">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-heading">Write</h1>
         <div className="flex items-center gap-4">
-          <span className="text-xs text-[var(--color-text-muted)] transition-opacity duration-300">
+          <span className="text-xs text-[var(--color-text-muted)] transition-opacity duration-300 min-h-[1rem]">
             {saveStatus === "saving"
               ? "Saving draft..."
               : saveStatus === "saved"
@@ -117,7 +139,7 @@ export function CreatePost() {
                     key={tag}
                     className="px-3 py-1 bg-black/5 dark:bg-white/5 rounded-full text-xs uppercase tracking-wider text-[var(--color-text-muted)]"
                   >
-                    {tag}
+                    #{tag}
                   </span>
                 ))}
             </div>
@@ -125,6 +147,12 @@ export function CreatePost() {
         </div>
       ) : (
         <div className="flex flex-col gap-6">
+          <CommunitySelector 
+            communities={groups}
+            selectedId={selectedGroupId}
+            onSelect={setSelectedGroupId}
+          />
+
           <input
             type="text"
             placeholder="Title"

@@ -3,16 +3,24 @@ const cors = require("cors");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
+const seedCommunities = require("./utils/seedCommunities");
 const postRoutes = require("./routes/postRoutes");
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const groupRoutes = require("./routes/groupRoutes");
+const path = require("path");
 
 const app = express();
 
 // connect DB
-connectDB();
+connectDB().then(() => {
+  seedCommunities();
+});
 
 // middleware
 app.use(cors());
 app.use(express.json());
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 // test route
 app.get("/", (req, res) => {
@@ -21,6 +29,9 @@ app.get("/", (req, res) => {
 
 // routes
 app.use("/api/posts", postRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/groups", groupRoutes);
 
 // (temporary) test route
 const Post = require("./models/Post");

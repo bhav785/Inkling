@@ -4,16 +4,17 @@ import { cn } from '../../lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { TagPill } from '../ui/TagPill';
 import { CommentThread } from './CommentThread';
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { useAuth } from '../../context/AuthContext';
 
 export interface Post {
   _id: string;
   title: string;
   content: string;
-  author: string;
+  author: any;
   createdAt: string;
   tags: string[];
-  upvotes: number;
+  upvotes: string[]; // Array of User IDs
   commentCount: number;
 }
 
@@ -24,28 +25,40 @@ interface PostUnitProps {
 }
 
 export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
-  const [upvoted, setUpvoted] = useState(false);
-  const [votes, setVotes] = useState(post.upvotes);
+  const { user } = useAuth();
+  const [upvotes, setUpvotes] = useState<string[]>(post.upvotes || []);
   const [showComments, setShowComments] = useState(false);
   const navigate = useNavigate();
-  const handleUpvote = (e: React.MouseEvent) => {
+
+  const isUpvoted = user ? upvotes.includes(user.id) : false;
+
+  const handleUpvote = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (upvoted) {
-      setVotes(v => v - 1);
-      setUpvoted(false);
-    } else {
-      setVotes(v => v + 1);
-      setUpvoted(true);
+    if (!user) {
+      alert('Please sign in to upvote');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('inkling_token');
+      const res = await fetch(`http://localhost:5000/api/posts/${post._id}/like`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setUpvotes(data.upvotes);
+      }
+    } catch (err) {
+      console.error('Failed to upvote:', err);
     }
   };
 
-  const handleCommentClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setShowComments(!showComments);
-    if (onFocus && !isFocused) {
-      onFocus(post._id);
-    }
-  };
+  const username = (post.author && typeof post.author === 'object') 
+    ? (post.author as any).username 
+    : (post.author || 'anonymous');
 
   return (
     <article
@@ -57,9 +70,15 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 text-[13px] text-[var(--color-text-muted)]">
-          <span className="font-medium text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)]">{post.author}</span>
+          <Link 
+            to={`/profile/${username}`}
+            onClick={(e) => e.stopPropagation()}
+            className="font-medium text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)] hover:underline"
+          >
+            {username}
+          </Link>
           <span>·</span>
-          <span>{formatDistanceToNow(new Date(post.createdAt))} ago</span>
+          <span>{post.createdAt ? formatDistanceToNow(new Date(post.createdAt)) : 'recently'} ago</span>
         </div>
 
         <h2 className="text-xl md:text-2xl font-semibold leading-snug">
@@ -70,11 +89,11 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
           "text-[15px] leading-relaxed text-[var(--color-text-secondary)]",
           !isFocused && "line-clamp-3"
         )}>
-          {post.content.split("\n")[0].slice(0, 120)}...
+          {(post.content || '').split("\n")[0].slice(0, 120)}...
         </p>
 
         <div className="flex flex-wrap gap-2 mt-1">
-          {post.tags.map(tag => (
+          {Array.isArray(post.tags) && post.tags.map(tag => (
             <TagPill key={tag} tag={tag} />
           ))}
         </div>
@@ -83,16 +102,20 @@ export function PostUnit({ post, isFocused, onFocus }: PostUnitProps) {
           <button
             onClick={handleUpvote}
             className={cn(
-              "flex items-center gap-1.5 text-sm font-medium transition-colors hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)]",
-              upvoted ? "text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)]" : "text-[var(--color-text-muted)]"
+              "flex items-center gap-1.5 text-sm font-medium transition-all hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)]",
+              isUpvoted ? "text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)] scale-110" : "text-[var(--color-text-muted)]"
             )}
           >
-            <ArrowUp className={cn("w-4 h-4 transition-transform", upvoted && "-translate-y-0.5")} />
-            <span>{votes}</span>
+            <ArrowUp className={cn("w-4 h-4 transition-transform", isUpvoted && "-translate-y-0.5")} />
+            <span>{upvotes.length}</span>
           </button>
 
           <button
-            onClick={handleCommentClick}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowComments(!showComments);
+              if (onFocus && !isFocused) onFocus(post._id);
+            }}
             className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)] transition-colors"
           >
             <MessageSquare className="w-4 h-4" />

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { PostUnit, type Post } from '../components/post/PostUnit';
 import { Loader } from '../components/ui/Loader';
+import { useLocation, Link } from 'react-router-dom';
+import { X } from 'lucide-react';
 
 const mockPosts: Post[] = [
   {
@@ -34,16 +36,22 @@ const mockPosts: Post[] = [
     commentCount: 89
   }
 ];
-
 export function Home() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [focusedPostId, setFocusedPostId] = useState<string | null>(null);
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const activeTag = searchParams.get('tag');
 
   useEffect(() => {
     const fetchPosts = async () => {
+      setLoading(true);
       try {
-        const res = await fetch("http://localhost:5000/api/posts");
+        const url = activeTag 
+          ? `http://localhost:5000/api/posts?tag=${activeTag}`
+          : "http://localhost:5000/api/posts";
+        const res = await fetch(url);
         const data = await res.json();
         setPosts(data);
       } catch (err) {
@@ -54,14 +62,27 @@ export function Home() {
     };
 
     fetchPosts();
-  }, []);
+  }, [activeTag]);
 
   if (loading) return <Loader />;
 
   return (
     <div className="flex flex-col gap-8 max-w-[680px] mx-auto relative">
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-3xl font-heading">Feed</h1>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-heading">Feed</h1>
+          {activeTag && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-widest text-[var(--color-text-muted)]">Filtering by</span>
+              <div className="flex items-center gap-1 bg-[var(--color-text-primary)] text-white dark:bg-white dark:text-black px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                #{activeTag}
+                <Link to="/" className="hover:opacity-70">
+                  <X className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
         <div className="flex gap-4 text-sm font-medium text-[var(--color-text-muted)]">
           <button className="text-[var(--color-text-primary)] dark:text-[var(--color-text-dark)] transition-colors">Latest</button>
           <button className="hover:text-[var(--color-text-primary)] dark:hover:text-[var(--color-text-dark)] transition-colors">Top</button>
@@ -69,7 +90,7 @@ export function Home() {
       </div>
 
       <div className="flex flex-col gap-2">
-        {posts.map(post => (
+        {Array.isArray(posts) && posts.map(post => (
           <div 
             key={post._id}
             className={`transition-all duration-500 ${focusedPostId && focusedPostId !== post._id ? 'opacity-20 blur-[2px] pointer-events-none' : 'opacity-100'}`}

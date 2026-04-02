@@ -8,6 +8,10 @@ import { Profile } from './pages/Profile';
 import { CreatePost } from './pages/CreatePost';
 import { PostPage } from "./pages/PostPage";
 
+import { ResetPassword } from './pages/ResetPassword';
+import { UserPublicProfile } from './pages/UserPublicProfile';
+
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -20,6 +24,9 @@ export default function App() {
               <Route path="profile" element={<Profile />} />
               <Route path="create" element={<CreatePost />} />
               <Route path="/post/:id" element={<PostPage />} />
+              <Route path="/profile/:username" element={<UserPublicProfile />} />
+              <Route path="/reset-password/:token" element={<ResetPassword />} />
+
             </Route>
           </Routes>
         </BrowserRouter>
